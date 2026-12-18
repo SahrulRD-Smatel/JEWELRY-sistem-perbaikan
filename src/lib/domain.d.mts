@@ -1,0 +1,12 @@
+export type Role = "admin" | "manager" | "petugas" | "karyawan";
+export const ROLES: Role[];
+export const ROLE_LABEL: Record<Role, string>;
+export function boleh(role: string, aksi: string): boolean;
+export const STATUS_LAPORAN: string[];
+export const STATUS_LABEL: Record<string, string>;
+export const TRANSISI_LAPORAN: Record<string, string[]>;
+export function transisiLaporanSah(dari: string, ke: string): boolean;
+export const STATUS_ALAT: string[];
+export const TRANSISI_ALAT: Record<string, string[]>;
+export function transisiAlatSah(dari: string, ke: string): boolean;
+export const PRIORITAS: string[];
