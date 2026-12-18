@@ -1,7 +1,8 @@
 /* Dashboard internal PT Passion Abadi Korpora.
    Gaya konvensional aplikasi bisnis: latar abu sangat muda, kartu putih
-   border abu, teks gelap netral. Pink magenta logo (#c2185b) hanya aksen:
-   tombol utama, menu aktif, link. Tanpa dekorasi berlebihan.
+   border abu, teks gelap netral. Pink magenta logo dipakai hemat sebagai
+   aksen PAK: header tabel blush, tombol utama, menu aktif, garis aksen
+   tipis pada kartu statistik/login/modal. Tanpa dekorasi berlebihan.
 
    Responsif: wadah grid/flex memakai minmax(0, 1fr) / min-width: 0 agar
    isi lebar tidak mendorong halaman melebar. Tabel menjadi kartu
@@ -15,7 +16,10 @@
   --border-kuat: #d1d5db;
   --primary: #c2185b;
   --primary-hover: #a8134e;
-  --primary-soft: #fdf2f6;
+  --primary-soft: #fce7f1;
+  --primary-blush: #fdeef4;
+  --primary-blush-kuat: #fbdce9;
+  --primary-border: #f3c6d8;
   --danger: #b3261e;
   --radius: 8px;
 }
@@ -100,11 +104,17 @@ label {
   width: 100%; max-width: 400px; min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
   border-radius: 12px;
   padding: 28px;
   box-shadow: 0 1px 3px rgba(16, 24, 40, .06);
 }
-.login-brand { text-align: center; margin-bottom: 22px; }
+.login-brand {
+  text-align: center; margin-bottom: 22px;
+  background: var(--primary-blush);
+  border: 1px solid var(--primary-blush-kuat);
+  border-radius: 8px; padding: 16px 12px;
+}
 .login-brand img { height: 44px; width: auto; }
 .login-brand .nama-app { font-size: 1.05rem; font-weight: 600; margin-top: 10px; }
 .login-brand .perusahaan { color: var(--muted); font-size: .875rem; }
@@ -140,8 +150,10 @@ label {
 }
 .sidebar-brand {
   display: flex; align-items: center; gap: 10px;
-  padding: 2px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  padding: 10px;
+  background: var(--primary-blush);
+  border: 1px solid var(--primary-blush-kuat);
+  border-radius: 8px;
   margin-bottom: 12px;
   min-width: 0;
 }
@@ -159,7 +171,7 @@ label {
   position: relative;
 }
 .tabs button svg { flex: 0 0 auto; color: #9ca3af; }
-.tabs button:hover { background: #f3f4f6; color: var(--text); }
+.tabs button:hover { background: var(--primary-blush); color: var(--text); }
 .tabs button.active {
   background: var(--primary-soft); color: var(--primary);
   font-weight: 600;
@@ -173,7 +185,7 @@ label {
 }
 .sidebar .pengguna {
   margin-top: auto;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--primary-border);
   padding: 14px 8px 2px;
   min-width: 0;
 }
@@ -203,7 +215,7 @@ label {
     position: sticky; top: 0; z-index: 40;
     display: flex; align-items: center; gap: 10px;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 2px solid var(--primary-border);
     padding: 8px 12px;
     min-width: 0;
   }
@@ -212,10 +224,10 @@ label {
     width: 44px; height: 44px; min-height: 44px;
     padding: 0; border-radius: 8px;
     display: inline-flex; align-items: center; justify-content: center;
-    background: #fff; color: #374151;
-    border-color: var(--border);
+    background: var(--primary-blush); color: var(--primary-hover);
+    border-color: var(--primary-border);
   }
-  .tombol-menu:hover { background: #f3f4f6; }
+  .tombol-menu:hover { background: var(--primary-blush-kuat); }
   .topbar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .topbar-brand img { height: 32px; width: auto; flex: 0 0 auto; }
   .topbar-brand .nama-app {
@@ -264,7 +276,11 @@ label {
   box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
   min-width: 0;
 }
-.card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+.card h2 {
+  margin: 0 0 14px; font-size: 1.05rem;
+  border-left: 3px solid var(--primary);
+  padding-left: 10px; line-height: 1.35;
+}
 .card h3 { margin: 20px 0 8px; font-size: .95rem; }
 .card form .actions, .card > .actions { margin-top: 4px; }
 .stats {
@@ -275,12 +291,13 @@ label {
 .stat {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 3px solid #ec7cab;
   border-radius: var(--radius);
   padding: 16px;
   box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
   min-width: 0;
 }
-.stat .angka { font-size: 1.75rem; line-height: 1.15; font-weight: 600; color: var(--text); }
+.stat .angka { font-size: 1.75rem; line-height: 1.15; font-weight: 600; color: var(--primary-hover); }
 .stat .label {
   color: var(--muted); font-size: .75rem; margin-top: 4px;
   letter-spacing: .04em; text-transform: uppercase; font-weight: 500;
@@ -298,8 +315,8 @@ thead th {
   text-align: left;
   font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;
   font-weight: 600;
-  color: var(--muted); background: #f9fafb;
-  border-bottom: 1px solid var(--border);
+  color: var(--primary-hover); background: var(--primary-blush);
+  border-bottom: 1px solid var(--primary-border);
   padding: 10px 12px; white-space: nowrap;
 }
 tbody td {
@@ -308,7 +325,7 @@ tbody td {
   vertical-align: top;
   overflow-wrap: anywhere;
 }
-tbody tr:hover { background: #f9fafb; }
+tbody tr:hover { background: #fff7fa; }
 .badge {
   display: inline-block; padding: 2px 10px; border-radius: 999px;
   font-size: .8rem; font-weight: 500; white-space: nowrap;
@@ -327,7 +344,7 @@ tbody tr:hover { background: #f9fafb; }
   overflow-wrap: anywhere;
 }
 .notice {
-  background: #f9fafb; border: 1px solid var(--border); color: #374151;
+  background: var(--primary-blush); border: 1px solid var(--primary-border); color: #374151;
   padding: 10px 14px; border-radius: 8px; margin-bottom: 16px;
   font-size: .925rem;
   overflow-wrap: anywhere;
@@ -341,8 +358,8 @@ tbody tr:hover { background: #f9fafb; }
 .export-bar {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
   margin-bottom: 16px;
-  background: #f9fafb;
-  border: 1px solid var(--border);
+  background: #fff7fa;
+  border: 1px solid var(--primary-border);
   border-radius: 8px;
   padding: 14px;
   min-width: 0;
@@ -352,7 +369,7 @@ tbody tr:hover { background: #f9fafb; }
 .export-note { flex: 1 1 220px; font-size: .85rem; padding-bottom: 8px; min-width: 0; }
 pre.contoh {
   overflow-x: auto; max-width: 100%;
-  background: #f9fafb; color: #374151; border: 1px solid var(--border);
+  background: var(--primary-blush); color: #374151; border: 1px solid var(--primary-border);
   padding: 12px 14px; border-radius: 8px; font-size: .85rem;
   -webkit-overflow-scrolling: touch;
 }
@@ -373,7 +390,8 @@ pre.contoh {
   table, tbody, tr, td { display: block; width: 100%; }
   thead { display: none; }
   tbody tr {
-    border: 1px solid var(--border);
+    border: 1px solid var(--primary-border);
+    border-top: 3px solid #ec7cab;
     border-radius: 8px;
     padding: 4px 14px 8px;
     margin-bottom: 10px;
@@ -394,7 +412,7 @@ pre.contoh {
     text-align: left;
     font-size: .75rem; font-weight: 500;
     letter-spacing: .03em; text-transform: uppercase;
-    color: var(--muted);
+    color: var(--primary-hover);
     padding-top: 3px;
   }
   tbody td.sel-utama {
@@ -450,6 +468,7 @@ pre.contoh {
   width: 100%; max-width: 440px; min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
   border-radius: 12px;
   padding: 22px;
   box-shadow: 0 20px 48px rgba(16, 24, 40, .22);
