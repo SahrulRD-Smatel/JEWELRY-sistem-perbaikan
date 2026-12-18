@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type User = { id: number; nama: string; email: string; role: string };
 type Paged<T> = { data: T[]; pagination: { page: number; limit: number; total: number; totalPages: number } };
@@ -26,6 +26,17 @@ type Stats = {
   totalLaporan: number; laporanPerStatus: Record<string, number>;
   laporanDaruratAktif: number; totalPermintaanAlat: number;
   alatPerStatus: Record<string, number>;
+};
+
+type Toast = { id: number; jenis: "sukses" | "error"; judul: string; pesan: string };
+type ModalOpts = {
+  judul: string;
+  konteks?: string;
+  labelCatatan?: string;
+  placeholder?: string;
+  nilaiAwal?: string;
+  teksUtama: string;
+  bahaya?: boolean;
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -83,6 +94,33 @@ export default function Page() {
   const [memuat, setMemuat] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("ringkasan");
+  // Drawer sidebar di HP/tablet (desktop: sidebar selalu tampil).
+  const [menuTerbuka, setMenuTerbuka] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const [modal, setModal] = useState<ModalOpts | null>(null);
+  const [catatanModal, setCatatanModal] = useState("");
+  const modalResolve = useRef<((v: string | null) => void) | null>(null);
+
+  const tampilToast = useCallback((jenis: Toast["jenis"], judul: string, pesan: string) => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-3), { id, jenis, judul, pesan }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
+  }, []);
+
+  // Modal catatan: resolve string catatan, atau null bila batal.
+  const mintaCatatan = useCallback((opts: ModalOpts) => new Promise<string | null>((resolve) => {
+    modalResolve.current = resolve;
+    setCatatanModal(opts.nilaiAwal ?? "");
+    setModal(opts);
+  }), []);
+  // Modal konfirmasi (tanpa textarea): resolve true/false.
+  const konfirmasi = useCallback(async (opts: ModalOpts) => (await mintaCatatan(opts)) !== null, [mintaCatatan]);
+  const tutupModal = useCallback((hasil: string | null) => {
+    setModal(null);
+    modalResolve.current?.(hasil);
+    modalResolve.current = null;
+  }, []);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -144,9 +182,11 @@ export default function Page() {
       }
       if (user.role === "admin") setPengguna(await api<Pengguna[]>("/api/users"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Gagal memuat data.");
+      const pesan = e instanceof Error ? e.message : "Periksa koneksi lalu coba lagi.";
+      // Sesi berakhir (mis. baru logout): bukan error yang perlu ditampilkan.
+      if (!/belum login/i.test(pesan)) tampilToast("error", "Gagal memuat data", pesan);
     }
-  }, [user, repairPage, repairStatus, repairQ, toolPage, inspPage, inspJenis, inspQ]);
+  }, [user, repairPage, repairStatus, repairQ, toolPage, inspPage, inspJenis, inspQ, tampilToast]);
 
   useEffect(() => {
     api<User>("/api/auth/me")
@@ -156,15 +196,100 @@ export default function Page() {
   }, []);
   useEffect(() => { void muat(); }, [muat]);
 
-  async function aksi(fn: () => Promise<unknown>) {
-    setError("");
+  // Drawer terbuka: kunci scroll latar + tombol Escape menutup.
+  useEffect(() => {
+    if (!menuTerbuka) return;
+    const sebelum = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuTerbuka(false); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = sebelum;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuTerbuka]);
+
+  // Modal terbuka: kunci scroll latar + Escape membatalkan.
+  useEffect(() => {
+    if (!modal) return;
+    const sebelum = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") tutupModal(null); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = sebelum;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [modal, tutupModal]);
+
+  async function aksi(
+    fn: () => Promise<unknown>,
+    sukses?: { judul: string; pesan: string },
+  ) {
     try {
       await fn();
       await muat();
+      if (sukses) tampilToast("sukses", sukses.judul, sukses.pesan);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Aksi gagal.");
+      tampilToast("error", "Aksi gagal", e instanceof Error ? e.message : "Terjadi kesalahan, coba lagi.");
     }
   }
+
+  const daftarToast = (
+    <div className="toast-wadah" role="status" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast ${t.jenis}`}>
+          <span className="toast-ikon" aria-hidden="true">
+            {t.jenis === "sukses" ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 4.5-5" /></svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></svg>
+            )}
+          </span>
+          <div className="toast-teks">
+            <div className="toast-judul">{t.judul}</div>
+            <div className="toast-pesan">{t.pesan}</div>
+          </div>
+          <button type="button" className="toast-tutup" aria-label="Tutup notifikasi"
+            onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+
+  const modalEl = modal && (
+    <div className="modal-overlay" onClick={() => tutupModal(null)}>
+      <div className="modal-kartu" role="dialog" aria-modal="true" aria-label={modal.judul}
+        onClick={(e) => e.stopPropagation()}>
+        <div className="modal-kepala">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-pak.jpg" alt="" />
+          <div>
+            <div className="modal-perusahaan">PT Passion Abadi Korpora</div>
+            <h2>{modal.judul}</h2>
+          </div>
+        </div>
+        {modal.konteks && <p className="modal-konteks">{modal.konteks}</p>}
+        {modal.labelCatatan !== undefined && (
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label htmlFor="catatan-modal">{modal.labelCatatan}</label>
+            <textarea id="catatan-modal" rows={3} autoFocus value={catatanModal}
+              placeholder={modal.placeholder ?? "Tulis catatan di sini (boleh dikosongkan)"}
+              onChange={(e) => setCatatanModal(e.target.value)} />
+          </div>
+        )}
+        <div className="modal-aksi">
+          <button type="button" className="modal-batal" autoFocus={modal.labelCatatan === undefined && modal.bahaya}
+            onClick={() => tutupModal(null)}>Batal</button>
+          <button type="button" autoFocus={modal.labelCatatan === undefined && !modal.bahaya}
+            className={modal.bahaya ? "modal-bahaya" : "primary"}
+            onClick={() => tutupModal(catatanModal)}>{modal.teksUtama}</button>
+        </div>
+      </div>
+    </div>
+  );
 
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
@@ -173,9 +298,12 @@ export default function Page() {
       const u = await api<User>("/api/auth/login", {
         method: "POST", body: JSON.stringify({ email, password }),
       });
+      setToasts([]);
       setUser(u);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Login gagal.");
+      const pesan = e instanceof Error ? e.message : "Login gagal.";
+      setError(pesan);
+      tampilToast("error", "Login gagal", pesan);
     }
   }
 
@@ -184,6 +312,7 @@ export default function Page() {
   if (!user) {
     return (
       <main className="login-shell">
+        {daftarToast}
         <section className="login-brand">
           <div className="logo-plate">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -237,7 +366,6 @@ export default function Page() {
   ];
 
   async function unduhExport(sumber: "penjadwalan" | "laporan", format: "xlsx" | "pdf") {
-    setError("");
     setSedangExport(`${sumber}-${format}`);
     try {
       const params = new URLSearchParams({ format, periode: periodeExport });
@@ -266,8 +394,10 @@ export default function Page() {
       tautan.download = nama;
       tautan.click();
       URL.revokeObjectURL(tautan.href);
+      tampilToast("sukses", "Export selesai",
+        `File ${nama} (${format === "xlsx" ? "Excel" : "PDF"}) sudah diunduh.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Export gagal.");
+      tampilToast("error", "Export gagal", e instanceof Error ? e.message : "Coba lagi sebentar.");
     } finally {
       setSedangExport("");
     }
@@ -319,35 +449,90 @@ export default function Page() {
 
   const tombolLaporan = (r: Repair) => {
     if (!bisa.prosesLaporan) return null;
-    const kirim = (status: string) => {
-      const catatan = window.prompt(`Catatan petugas untuk status "${STATUS_LABEL[status]}" (boleh kosong):`, r.catatanPetugas) ?? "";
+    const kirim = async (status: string) => {
+      const judulModal: Record<string, string> = {
+        disetujui: "Setujui Laporan", ditolak: "Tolak Laporan",
+        dijadwalkan: "Jadwalkan Perbaikan", dikerjakan: "Mulai Pengerjaan",
+        selesai: "Selesaikan Perbaikan",
+      };
+      const teksUtama: Record<string, string> = {
+        disetujui: "ACC", ditolak: "Tolak", dijadwalkan: "Jadwalkan",
+        dikerjakan: "Kerjakan", selesai: "Selesai",
+      };
+      const catatan = await mintaCatatan({
+        judul: judulModal[status] ?? "Ubah Status Laporan",
+        konteks: `Laporan "${r.judul}" akan diubah menjadi status ${STATUS_LABEL[status]}.`,
+        labelCatatan: "Catatan petugas (boleh kosong)",
+        placeholder: "Catatan untuk pelapor / tim (boleh dikosongkan)",
+        nilaiAwal: r.catatanPetugas,
+        teksUtama: teksUtama[status] ?? "Simpan",
+        bahaya: status === "ditolak",
+      });
+      if (catatan === null) return;
       void aksi(() => api(`/api/repairs/${r.id}`, {
         method: "PATCH", body: JSON.stringify({ status, catatanPetugas: catatan }),
-      }));
+      }), {
+        judul: status === "ditolak" ? "Laporan ditolak" : `Status laporan: ${STATUS_LABEL[status]}`,
+        pesan: `Laporan "${r.judul}" sekarang berstatus ${STATUS_LABEL[status]}.`,
+      });
     };
     return (
       <div className="actions">
         {r.status === "menunggu" && <>
-          <button className="small primary" onClick={() => kirim("disetujui")}>ACC</button>
-          <button className="small danger" onClick={() => kirim("ditolak")}>Tolak</button>
+          <button className="small primary" onClick={() => void kirim("disetujui")}>ACC</button>
+          <button className="small danger" onClick={() => void kirim("ditolak")}>Tolak</button>
         </>}
         {r.status === "disetujui" && <>
-          <button className="small" onClick={() => kirim("dijadwalkan")}>Jadwalkan</button>
-          <button className="small" onClick={() => kirim("dikerjakan")}>Kerjakan</button>
+          <button className="small" onClick={() => void kirim("dijadwalkan")}>Jadwalkan</button>
+          <button className="small" onClick={() => void kirim("dikerjakan")}>Kerjakan</button>
         </>}
         {r.status === "dijadwalkan" && <>
-          <button className="small" onClick={() => kirim("dikerjakan")}>Kerjakan</button>
-          <button className="small primary" onClick={() => kirim("selesai")}>Selesai</button>
+          <button className="small" onClick={() => void kirim("dikerjakan")}>Kerjakan</button>
+          <button className="small primary" onClick={() => void kirim("selesai")}>Selesai</button>
         </>}
         {r.status === "dikerjakan" &&
-          <button className="small primary" onClick={() => kirim("selesai")}>Selesai</button>}
+          <button className="small primary" onClick={() => void kirim("selesai")}>Selesai</button>}
       </div>
     );
   };
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
+      {/* Topbar HP/tablet: hamburger membuka drawer sidebar */}
+      <header className="topbar">
+        <button
+          type="button" className="tombol-menu" aria-label="Buka menu navigasi"
+          aria-expanded={menuTerbuka} onClick={() => setMenuTerbuka(true)}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+        <div className="topbar-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-pak.jpg" alt="Logo PT Passion Abadi Korpora" />
+          <div className="brand-teks">
+            <div className="perusahaan">PT Passion Abadi Korpora</div>
+            <div className="nama-app">Sistem Manajemen Perbaikan</div>
+          </div>
+        </div>
+      </header>
+      <div
+        className={`overlay-menu${menuTerbuka ? " tampil" : ""}`}
+        aria-hidden="true" onClick={() => setMenuTerbuka(false)}
+      />
+      <aside className={`sidebar${menuTerbuka ? " terbuka" : ""}`}>
+        <button
+          type="button" className="tombol-tutup" aria-label="Tutup menu navigasi"
+          onClick={() => setMenuTerbuka(false)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18" />
+            <line x1="18" y1="6" x2="6" y2="18" />
+          </svg>
+        </button>
         <div className="sidebar-brand">
           <div className="logo-plate">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -361,7 +546,8 @@ export default function Page() {
         <div className="garis" />
         <nav className="tabs">
           {tabs.map((t) => (
-            <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
+            <button key={t.id} className={tab === t.id ? "active" : ""}
+              onClick={() => { setTab(t.id); setMenuTerbuka(false); }}>
               {t.label}
             </button>
           ))}
@@ -375,7 +561,7 @@ export default function Page() {
           <button onClick={() => void aksi(async () => {
             await api("/api/auth/logout", { method: "POST" });
             setUser(null); setStats(null);
-          })}>Keluar</button>
+          }, { judul: "Sampai jumpa", pesan: "Anda sudah keluar dari Sistem Manajemen Perbaikan." })}>Keluar</button>
         </div>
       </aside>
 
@@ -385,8 +571,6 @@ export default function Page() {
           <h1>{tabs.find((t) => t.id === tab)?.label ?? "Ringkasan"}</h1>
           <div className="garis" />
         </header>
-
-        {error && <div className="error">{error}</div>}
 
       {tab === "ringkasan" && (
         <>
@@ -445,7 +629,7 @@ export default function Page() {
                   ...formLaporan, assetId: formLaporan.assetId ? Number(formLaporan.assetId) : null,
                 }) });
                 setFormLaporan({ judul: "", deskripsi: "", assetId: "", lokasi: "", prioritas: "sedang" });
-              }); }}>
+              }, { judul: "Laporan terkirim", pesan: "Laporan perbaikan Anda masuk dan menunggu ACC petugas maintenance." }); }}>
                 <div className="field"><label>Judul</label>
                   <input required value={formLaporan.judul} onChange={(e) => setFormLaporan({ ...formLaporan, judul: e.target.value })} placeholder="Mis. AC ruang rapat tidak dingin" /></div>
                 <div className="grid2">
@@ -513,7 +697,7 @@ export default function Page() {
                   repairRequestId: formAlat.repairRequestId ? Number(formAlat.repairRequestId) : null,
                 }) });
                 setFormAlat({ sparepartId: "", namaAlat: "", jumlah: "1", alasan: "", repairRequestId: "" });
-              }); }}>
+              }, { judul: "Permintaan diajukan", pesan: "Permintaan alat/sparepart terkirim ke manager untuk di-ACC." }); }}>
                 <div className="grid2">
                   <div className="field"><label>Dari data master</label>
                     <select value={formAlat.sparepartId} onChange={(e) => {
@@ -555,13 +739,29 @@ export default function Page() {
                     <td data-label="Catatan manager">{t.catatanManager || "-"}</td>
                     <td className="sel-aksi">{bisa.prosesAlat && t.status === "menunggu" && (
                       <div className="actions">
-                        <button className="small primary" onClick={() => {
-                          const catatan = window.prompt("Catatan manager (boleh kosong):", "") ?? "";
-                          void aksi(() => api(`/api/tool-requests/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "disetujui", catatanManager: catatan }) }));
+                        <button className="small primary" onClick={async () => {
+                          const catatan = await mintaCatatan({
+                            judul: "Setujui Permintaan Alat",
+                            konteks: `Permintaan ${t.namaAlat} × ${t.jumlah}${t.pemohonNama ? ` dari ${t.pemohonNama}` : ""} akan disetujui.`,
+                            labelCatatan: "Catatan manager (boleh kosong)",
+                            placeholder: "Catatan untuk petugas (boleh dikosongkan)",
+                            teksUtama: "ACC",
+                          });
+                          if (catatan === null) return;
+                          void aksi(() => api(`/api/tool-requests/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "disetujui", catatanManager: catatan }) }),
+                            { judul: "Permintaan alat disetujui", pesan: `${t.namaAlat} × ${t.jumlah} sudah di-ACC manager.` });
                         }}>ACC</button>
-                        <button className="small danger" onClick={() => {
-                          const catatan = window.prompt("Alasan penolakan (boleh kosong):", "") ?? "";
-                          void aksi(() => api(`/api/tool-requests/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "ditolak", catatanManager: catatan }) }));
+                        <button className="small danger" onClick={async () => {
+                          const catatan = await mintaCatatan({
+                            judul: "Tolak Permintaan Alat",
+                            konteks: `Permintaan ${t.namaAlat} × ${t.jumlah}${t.pemohonNama ? ` dari ${t.pemohonNama}` : ""} akan ditolak.`,
+                            labelCatatan: "Alasan penolakan (boleh kosong)",
+                            placeholder: "Alasan penolakan untuk petugas (boleh dikosongkan)",
+                            teksUtama: "Tolak", bahaya: true,
+                          });
+                          if (catatan === null) return;
+                          void aksi(() => api(`/api/tool-requests/${t.id}`, { method: "PATCH", body: JSON.stringify({ status: "ditolak", catatanManager: catatan }) }),
+                            { judul: "Permintaan alat ditolak", pesan: `Permintaan ${t.namaAlat} × ${t.jumlah} sudah ditolak.` });
                         }}>Tolak</button>
                       </div>
                     )}</td>
@@ -588,7 +788,7 @@ export default function Page() {
                   jadwalPada: formCek.jadwalPada ? new Date(formCek.jadwalPada).toISOString() : null,
                 }) });
                 setFormCek({ jenis: "pengecekan", repairRequestId: "", assetId: "", catatan: "", jadwalPada: "" });
-              }); }}>
+              }, { judul: "Catatan tersimpan", pesan: "Laporan pengecekan / penjadwalan perawatan sudah tercatat." }); }}>
                 <div className="grid2">
                   <div className="field"><label>Jenis</label>
                     <select value={formCek.jenis} onChange={(e) => setFormCek({ ...formCek, jenis: e.target.value })}>
@@ -661,7 +861,9 @@ export default function Page() {
               await api("/api/users", { method: "POST", body: JSON.stringify(formUser) });
             }
             setFormUser({ id: 0, nama: "", email: "", password: "", role: "karyawan" });
-          }); }}>
+          }, formUser.id
+            ? { judul: "Pengguna diperbarui", pesan: `Data pengguna ${formUser.nama} sudah disimpan.` }
+            : { judul: "Pengguna ditambahkan", pesan: `Akun ${formUser.nama} (${formUser.email}) sudah dibuat.` }); }}>
             <div className="grid2">
               <div className="field"><label>Nama</label>
                 <input required value={formUser.nama} onChange={(e) => setFormUser({ ...formUser, nama: e.target.value })} /></div>
@@ -692,12 +894,20 @@ export default function Page() {
                   <td data-label="Aktif">{p.aktif ? "Ya" : "Tidak"}</td>
                   <td className="sel-aksi"><div className="actions">
                     <button className="small" onClick={() => setFormUser({ id: p.id, nama: p.nama, email: p.email, password: "", role: p.role })}>Edit</button>
-                    <button className="small" onClick={() => void aksi(() => api(`/api/users/${p.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !p.aktif }) }))}>
+                    <button className="small" onClick={() => void aksi(() => api(`/api/users/${p.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !p.aktif }) }),
+                      p.aktif
+                        ? { judul: "Pengguna dinonaktifkan", pesan: `${p.nama} tidak bisa masuk sampai diaktifkan lagi.` }
+                        : { judul: "Pengguna diaktifkan", pesan: `${p.nama} sudah bisa masuk kembali.` })}>
                       {p.aktif ? "Nonaktifkan" : "Aktifkan"}
                     </button>
-                    <button className="small danger" onClick={() => {
-                      if (window.confirm(`Hapus pengguna ${p.nama}?`)) {
-                        void aksi(() => api(`/api/users/${p.id}`, { method: "DELETE" }));
+                    <button className="small danger" onClick={async () => {
+                      if (await konfirmasi({
+                        judul: "Hapus Pengguna",
+                        konteks: `Pengguna ${p.nama} (${p.email}) akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.`,
+                        teksUtama: "Hapus", bahaya: true,
+                      })) {
+                        void aksi(() => api(`/api/users/${p.id}`, { method: "DELETE" }),
+                          { judul: "Pengguna dihapus", pesan: `Akun ${p.nama} sudah dihapus.` });
                       }
                     }}>Hapus</button>
                   </div></td>
@@ -716,7 +926,9 @@ export default function Page() {
               if (formAset.id) await api(`/api/assets/${formAset.id}`, { method: "PATCH", body: JSON.stringify(formAset) });
               else await api("/api/assets", { method: "POST", body: JSON.stringify(formAset) });
               setFormAset({ id: 0, nama: "", lokasi: "", kategori: "", keterangan: "" });
-            }); }}>
+            }, formAset.id
+              ? { judul: "Aset diperbarui", pesan: `Data aset ${formAset.nama} sudah disimpan.` }
+              : { judul: "Aset ditambahkan", pesan: `Aset ${formAset.nama} masuk ke data master.` }); }}>
               <div className="grid2">
                 <div className="field"><label>Nama aset</label>
                   <input required value={formAset.nama} onChange={(e) => setFormAset({ ...formAset, nama: e.target.value })} /></div>
@@ -745,8 +957,18 @@ export default function Page() {
                     <td data-label="Aktif">{a.aktif ? "Ya" : "Tidak"}</td>
                     <td className="sel-aksi"><div className="actions">
                       <button className="small" onClick={() => setFormAset({ id: a.id, nama: a.nama, lokasi: a.lokasi, kategori: a.kategori, keterangan: a.keterangan })}>Edit</button>
-                      <button className="small" onClick={() => void aksi(() => api(`/api/assets/${a.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !a.aktif }) }))}>{a.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
-                      <button className="small danger" onClick={() => { if (window.confirm(`Hapus aset ${a.nama}?`)) void aksi(() => api(`/api/assets/${a.id}`, { method: "DELETE" })); }}>Hapus</button>
+                      <button className="small" onClick={() => void aksi(() => api(`/api/assets/${a.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !a.aktif }) }),
+                        a.aktif
+                          ? { judul: "Aset dinonaktifkan", pesan: `${a.nama} tidak muncul di pilihan aset.` }
+                          : { judul: "Aset diaktifkan", pesan: `${a.nama} muncul lagi di pilihan aset.` })}>{a.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+                      <button className="small danger" onClick={async () => {
+                        if (await konfirmasi({
+                          judul: "Hapus Aset",
+                          konteks: `Aset ${a.nama}${a.lokasi ? ` (${a.lokasi})` : ""} akan dihapus dari data master. Tindakan ini tidak dapat dibatalkan.`,
+                          teksUtama: "Hapus", bahaya: true,
+                        })) void aksi(() => api(`/api/assets/${a.id}`, { method: "DELETE" }),
+                          { judul: "Aset dihapus", pesan: `Aset ${a.nama} sudah dihapus dari data master.` });
+                      }}>Hapus</button>
                     </div></td>
                   </tr>
                 ))}
@@ -761,7 +983,9 @@ export default function Page() {
               if (formSpare.id) await api(`/api/spareparts/${formSpare.id}`, { method: "PATCH", body: JSON.stringify(payload) });
               else await api("/api/spareparts", { method: "POST", body: JSON.stringify(payload) });
               setFormSpare({ id: 0, kode: "", nama: "", kategori: "", satuan: "pcs", stok: "0", lokasi: "", kondisi: "baik", keterangan: "" });
-            }); }}>
+            }, formSpare.id
+              ? { judul: "Data alat diperbarui", pesan: `Data ${formSpare.nama} sudah disimpan.` }
+              : { judul: "Alat ditambahkan", pesan: `${formSpare.nama} masuk ke data master alat/sparepart.` }); }}>
               <div className="grid2">
                 <div className="field"><label>Kode (unik, opsional)</label>
                   <input value={formSpare.kode} onChange={(e) => setFormSpare({ ...formSpare, kode: e.target.value })} placeholder="Mis. ALT-001" /></div>
@@ -807,8 +1031,18 @@ export default function Page() {
                     <td data-label="Aktif">{s.aktif ? "Ya" : "Tidak"}</td>
                     <td className="sel-aksi"><div className="actions">
                       <button className="small" onClick={() => setFormSpare({ id: s.id, kode: s.kode ?? "", nama: s.nama, kategori: s.kategori, satuan: s.satuan, stok: String(s.stok), lokasi: s.lokasi, kondisi: s.kondisi, keterangan: s.keterangan })}>Edit</button>
-                      <button className="small" onClick={() => void aksi(() => api(`/api/spareparts/${s.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !s.aktif }) }))}>{s.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
-                      <button className="small danger" onClick={() => { if (window.confirm(`Hapus alat ${s.nama}?`)) void aksi(() => api(`/api/spareparts/${s.id}`, { method: "DELETE" })); }}>Hapus</button>
+                      <button className="small" onClick={() => void aksi(() => api(`/api/spareparts/${s.id}`, { method: "PATCH", body: JSON.stringify({ aktif: !s.aktif }) }),
+                        s.aktif
+                          ? { judul: "Alat dinonaktifkan", pesan: `${s.nama} tidak muncul di pilihan permintaan alat.` }
+                          : { judul: "Alat diaktifkan", pesan: `${s.nama} muncul lagi di pilihan permintaan alat.` })}>{s.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+                      <button className="small danger" onClick={async () => {
+                        if (await konfirmasi({
+                          judul: "Hapus Alat",
+                          konteks: `Alat/sparepart ${s.nama}${s.kode ? ` (${s.kode})` : ""} akan dihapus dari data master. Tindakan ini tidak dapat dibatalkan.`,
+                          teksUtama: "Hapus", bahaya: true,
+                        })) void aksi(() => api(`/api/spareparts/${s.id}`, { method: "DELETE" }),
+                          { judul: "Alat dihapus", pesan: `${s.nama} sudah dihapus dari data master.` });
+                      }}>Hapus</button>
                     </div></td>
                   </tr>
                 ))}
@@ -838,6 +1072,8 @@ ALT-002,Filter AC,Sparepart,pcs,10,Gudang B,baik,Untuk AC ruang rapat`}</pre>
               const hasil = await api<{ ditambah: number; diperbarui: number; gagal: { baris: number; alasan: string }[] }>(
                 "/api/spareparts/import", { method: "POST", body: JSON.stringify({ csv: csvAlat }) });
               setHasilImport(hasil);
+              tampilToast(hasil.gagal.length ? "error" : "sukses", "Import CSV selesai",
+                `${hasil.ditambah} ditambah, ${hasil.diperbarui} diperbarui, ${hasil.gagal.length} baris gagal.`);
             })}>Import CSV</button>
             {hasilImport && (
               <div className="notice" style={{ marginTop: 12 }}>
@@ -853,6 +1089,8 @@ ALT-002,Filter AC,Sparepart,pcs,10,Gudang B,baik,Untuk AC ruang rapat`}</pre>
         </>
       )}
       </div>
+      {modalEl}
+      {daftarToast}
     </main>
   );
 }

@@ -22,7 +22,7 @@ const fontUi = localFont({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#111114",
+  themeColor: "#fff7fa",
 };
 
 export const metadata: Metadata = {
