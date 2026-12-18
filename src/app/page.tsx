@@ -73,6 +73,32 @@ function tanggal(iso: string | null): string {
   return new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
 }
 
+// Ikon garis sederhana untuk menu sidebar.
+function IkonMenu({ id }: { id: string }) {
+  const umum = {
+    width: 18, height: 18, viewBox: "0 0 24 24", fill: "none",
+    stroke: "currentColor", strokeWidth: 1.8,
+    strokeLinecap: "round" as const, strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (id) {
+    case "ringkasan":
+      return (<svg {...umum}><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></svg>);
+    case "laporan":
+      return (<svg {...umum}><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /><path d="M9 13h6M9 17h4" /></svg>);
+    case "alat":
+      return (<svg {...umum}><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z" /></svg>);
+    case "pengecekan":
+      return (<svg {...umum}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="m9 16 2 2 4-4" /></svg>);
+    case "pengguna":
+      return (<svg {...umum}><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" /><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M18.5 14.8c1.5.8 2.5 2.3 2.5 4.2" /></svg>);
+    case "master":
+      return (<svg {...umum}><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></svg>);
+    default:
+      return null;
+  }
+}
+
 function Badge({ status }: { status: string }) {
   return <span className={`badge ${status}`}>{STATUS_LABEL[status] ?? status}</span>;
 }
@@ -263,14 +289,7 @@ export default function Page() {
     <div className="modal-overlay" onClick={() => tutupModal(null)}>
       <div className="modal-kartu" role="dialog" aria-modal="true" aria-label={modal.judul}
         onClick={(e) => e.stopPropagation()}>
-        <div className="modal-kepala">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-pak.jpg" alt="" />
-          <div>
-            <div className="modal-perusahaan">PT Passion Abadi Korpora</div>
-            <h2>{modal.judul}</h2>
-          </div>
-        </div>
+        <h2>{modal.judul}</h2>
         {modal.konteks && <p className="modal-konteks">{modal.konteks}</p>}
         {modal.labelCatatan !== undefined && (
           <div className="field" style={{ marginBottom: 0 }}>
@@ -313,23 +332,15 @@ export default function Page() {
     return (
       <main className="login-shell">
         {daftarToast}
-        <section className="login-brand">
-          <div className="logo-plate">
+        <div className="login-card">
+          <div className="login-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-pak.jpg" alt="Logo PT Passion Abadi Korpora" />
+            <div className="nama-app">Sistem Manajemen Perbaikan</div>
+            <div className="perusahaan">PT Passion Abadi Korpora</div>
           </div>
-          <div className="perusahaan">PT Passion Abadi Korpora</div>
-          <div className="garis" />
-          <h1 className="judul-app">Sistem Manajemen<br />Perbaikan</h1>
-          <p className="tagline">
-            Laporan perbaikan, permintaan alat &amp; sparepart, pengecekan dan
-            penjadwalan perawatan — terpusat untuk tim PT Passion Abadi Korpora.
-          </p>
-        </section>
-        <section className="login-side">
-          <div className="login-card">
-            <h2>Selamat datang</h2>
-            <p className="sub">Masuk dengan akun Anda untuk melanjutkan.</p>
+          <h2>Masuk</h2>
+          <p className="sub">Masuk dengan akun Anda untuk melanjutkan.</p>
           {error && <div className="error">{error}</div>}
           <form onSubmit={login}>
             <div className="field">
@@ -351,8 +362,7 @@ export default function Page() {
               </button>
             ))}
           </div>
-          </div>
-        </section>
+        </div>
       </main>
     );
   }
@@ -513,10 +523,7 @@ export default function Page() {
         <div className="topbar-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-pak.jpg" alt="Logo PT Passion Abadi Korpora" />
-          <div className="brand-teks">
-            <div className="perusahaan">PT Passion Abadi Korpora</div>
-            <div className="nama-app">Sistem Manajemen Perbaikan</div>
-          </div>
+          <div className="nama-app">Manajemen Perbaikan</div>
         </div>
       </header>
       <div
@@ -534,20 +541,18 @@ export default function Page() {
           </svg>
         </button>
         <div className="sidebar-brand">
-          <div className="logo-plate">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-pak.jpg" alt="Logo PT Passion Abadi Korpora" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-pak.jpg" alt="Logo PT Passion Abadi Korpora" />
           <div className="brand-teks">
+            <div className="nama-app">Manajemen Perbaikan</div>
             <div className="perusahaan">PT Passion Abadi Korpora</div>
-            <div className="nama-app">Sistem Manajemen Perbaikan</div>
           </div>
         </div>
-        <div className="garis" />
         <nav className="tabs">
           {tabs.map((t) => (
             <button key={t.id} className={tab === t.id ? "active" : ""}
               onClick={() => { setTab(t.id); setMenuTerbuka(false); }}>
+              <IkonMenu id={t.id} />
               {t.label}
             </button>
           ))}
@@ -567,9 +572,7 @@ export default function Page() {
 
       <div className="content">
         <header className="page-head">
-          <div className="eyebrow">PT Passion Abadi Korpora</div>
           <h1>{tabs.find((t) => t.id === tab)?.label ?? "Ringkasan"}</h1>
-          <div className="garis" />
         </header>
 
       {tab === "ringkasan" && (

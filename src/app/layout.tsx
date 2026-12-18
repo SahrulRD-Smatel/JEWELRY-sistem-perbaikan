@@ -2,16 +2,9 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-// Tipografi brand PT Passion Abadi Korpora (jewelry):
-// Playfair Display untuk judul elegan, Inter untuk teks UI.
+// Tipografi: Inter untuk seluruh UI (judul dan isi).
 // Font di-self-host (file woff2 subset latin di ./fonts) supaya build
 // tidak bergantung pada fetch Google Fonts saat deploy.
-const fontDisplay = localFont({
-  src: "./fonts/playfair-display-latin.woff2",
-  weight: "500 700",
-  variable: "--font-display",
-  display: "swap",
-});
 const fontUi = localFont({
   src: "./fonts/inter-latin.woff2",
   weight: "100 900",
@@ -22,7 +15,7 @@ const fontUi = localFont({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fff7fa",
+  themeColor: "#f7f7f8",
 };
 
 export const metadata: Metadata = {
@@ -34,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${fontDisplay.variable} ${fontUi.variable}`}>
+    <html lang="id" className={fontUi.variable}>
       <body>{children}</body>
     </html>
   );
